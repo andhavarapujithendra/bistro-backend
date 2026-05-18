@@ -1,0 +1,105 @@
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  passwordHash  String
+  name          String
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  orders        Order[]
+  cart          Cart?
+  
+  @@index([email])
+}
+
+model Category {
+  id        String     @id @default(cuid())
+  name      String     @unique
+  image     String?
+  
+  menuItems MenuItem[]
+}
+
+model MenuItem {
+  id          String     @id @default(cuid())
+  name        String
+  description String
+  price       Float
+  image       String?
+  category    Category   @relation(fields: [categoryId], references: [id])
+  categoryId  String
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  
+  cartItems   CartItem[]
+  orderItems  OrderItem[]
+  
+  @@index([categoryId])
+  @@index([price])
+}
+
+model Cart {
+  id        String     @id @default(cuid())
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String     @unique
+  items     CartItem[]
+  updatedAt DateTime   @updatedAt
+}
+
+model CartItem {
+  id              String    @id @default(cuid())
+  cart            Cart      @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  cartId          String
+  menuItem        MenuItem  @relation(fields: [menuItemId], references: [id])
+  menuItemId      String
+  quantity        Int       @default(1)
+  priceAtAddTime  Float     // Snapshot price
+  
+  @@unique([cartId, menuItemId])
+  @@index([cartId])
+}
+
+model Order {
+  id        String        @id @default(cuid())
+  user      User          @relation(fields: [userId], references: [id])
+  userId    String
+  status    OrderStatus   @default(PENDING)
+  total     Float
+  notes     String?
+  items     OrderItem[]
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  
+  @@index([userId])
+  @@index([status])
+}
+
+model OrderItem {
+  id               String   @id @default(cuid())
+  order            Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  orderId          String
+  menuItem         MenuItem @relation(fields: [menuItemId], references: [id])
+  menuItemId       String
+  quantity         Int
+  priceAtOrderTime Float    // Snapshot price
+  
+  @@index([orderId])
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  PREPARING
+  READY
+  COMPLETED
+  CANCELLED
+}
